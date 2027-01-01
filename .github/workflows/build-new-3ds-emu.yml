@@ -1,0 +1,88 @@
+# PERSONAL EXPERIMENTAL RESEARCH - not an official Azahar project.
+# New 3DS Emu: Azahar 2127.1.1 (GPLv3+, https://github.com/azahar-emu/azahar)
+# plus the changes in the "Apply New 3DS Emu changes" step below.
+name: Build New 3DS Emu
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          repository: azahar-emu/azahar
+          ref: 2127.1.1
+          submodules: recursive
+
+      - name: Record source commit
+        run: |
+          test "$(git rev-parse HEAD)" = "5f885223e336d9059835cc37255a3999f7dcb042"
+          git submodule status --recursive > submodules.txt
+
+      - name: Apply New 3DS Emu changes
+        run: |
+          python3 - <<'PY'
+          import pathlib
+
+          def replace(path, old, new):
+              p = pathlib.Path(path)
+              s = p.read_text(encoding="utf-8")
+              assert s.count(old) == 1, (path, old, s.count(old))
+              p.write_text(s.replace(old, new), encoding="utf-8")
+
+          replace("src/android/app/src/main/res/values/strings.xml",
+                  'translatable="false">Azahar</string>',
+                  'translatable="false">New 3DS Emu</string>')
+
+          replace("src/android/app/build.gradle.kts",
+                  'applicationId = "org.azahar_emu.azahar"',
+                  'applicationId = "io.github.zenno2049alt.new3dsemu"')
+
+          # Force accurate multiplication for Pokemon X/Y and Omega Ruby/Alpha Sapphire
+          # (white Froakie, upstream issue #2583).
+          marker = "0x000400000018A100, // EUR (Demo)\n"
+          replace("src/common/hacks/hack_list.cpp", marker, marker +
+                  "\n                     // Pokemon X / Y\n"
+                  "                     0x0004000000055D00,\n"
+                  "                     0x0004000000055E00,\n"
+                  "\n                     // Pokemon Omega Ruby / Alpha Sapphire\n"
+                  "                     0x000400000011C400,\n"
+                  "                     0x000400000011C500,\n")
+          PY
+          git diff --ignore-submodules > changes.patch
+          cat changes.patch
+
+      # Keeps the same debug signing key between builds, so updates install over the old app.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: new3dsemu-debug-keystore-v1
+
+      - name: Install CMake
+        run: echo "y" | ${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager "cmake;3.30.3"
+
+      - name: Build APK
+        working-directory: src/android
+        env:
+          GIT_TAG_NAME: 2127.1.1
+        run: |
+          chmod +x ./gradlew
+          JAVA_HOME=$JAVA_HOME_17_X64 ./gradlew assembleVanillaRelWithDebInfoLite
+
+      - name: Checksums
+        run: find src/android/app/build/outputs/apk -name '*.apk' -exec sha256sum {} + | tee sha256.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: New-3DS-Emu
+          path: |
+            src/android/app/build/outputs/apk/**/*.apk
+            sha256.txt
+            submodules.txt
+            changes.patch
+          if-no-files-found: error
