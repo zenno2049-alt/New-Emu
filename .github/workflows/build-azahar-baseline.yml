@@ -1,0 +1,47 @@
+# PERSONAL EXPERIMENTAL RESEARCH - not an official Azahar project.
+# Builds Azahar 2127.1.1 with no source changes, as org.azahar_emu.azahar.debug
+name: Baseline build (Azahar 2127.1.1)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          repository: azahar-emu/azahar
+          ref: 2127.1.1
+          submodules: recursive
+
+      - name: Record source commit
+        run: |
+          test "$(git rev-parse HEAD)" = "5f885223e336d9059835cc37255a3999f7dcb042"
+          git submodule status --recursive > submodules.txt
+
+      - name: Install CMake
+        run: echo "y" | ${ANDROID_SDK_ROOT}/cmdline-tools/latest/bin/sdkmanager "cmake;3.30.3"
+
+      - name: Build APK
+        working-directory: src/android
+        env:
+          GIT_TAG_NAME: 2127.1.1
+        run: |
+          chmod +x ./gradlew
+          JAVA_HOME=$JAVA_HOME_17_X64 ./gradlew assembleVanillaRelWithDebInfoLite
+
+      - name: Checksums
+        run: find src/android/app/build/outputs/apk -name '*.apk' -exec sha256sum {} + | tee sha256.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: azahar-baseline-2127.1.1
+          path: |
+            src/android/app/build/outputs/apk/**/*.apk
+            sha256.txt
+            submodules.txt
+          if-no-files-found: error
