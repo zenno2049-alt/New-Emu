@@ -24,6 +24,20 @@ jobs:
           test "$(git rev-parse HEAD)" = "5f885223e336d9059835cc37255a3999f7dcb042"
           git submodule status --recursive > submodules.txt
 
+      - uses: actions/checkout@v6
+        with:
+          path: _own
+          persist-credentials: false
+
+      - name: Use New 3DS Emu icon
+        run: |
+          res=src/android/app/src/main/res
+          mkdir -p $res/drawable-nodpi
+          cp _own/assets/icon-foreground.png $res/drawable-nodpi/ic_new3dsemu.png
+          xml=$res/mipmap-anydpi-v26/ic_launcher.xml
+          sed -i 's|@drawable/ic_citra"|@drawable/ic_new3dsemu"|; /<monochrome /d' $xml
+          grep -q '@drawable/ic_new3dsemu' $xml
+
       - name: Apply New 3DS Emu changes
         run: |
           python3 - <<'PY'
