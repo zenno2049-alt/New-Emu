@@ -36,8 +36,8 @@ jobs:
               p.write_text(s.replace(old, new), encoding="utf-8")
 
           replace("src/android/app/src/main/res/values/strings.xml",
-                  'translatable="false">Azahar</string>',
-                  'translatable="false">New 3DS Emu</string>')
+                  'name="app_name" translatable="false">Azahar</string>',
+                  'name="app_name" translatable="false">New 3DS Emu</string>')
 
           replace("src/android/app/build.gradle.kts",
                   'applicationId = "org.azahar_emu.azahar"',
