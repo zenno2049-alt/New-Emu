@@ -71,6 +71,11 @@ jobs:
           git diff --ignore-submodules > changes.patch
           cat changes.patch
 
+      - name: Add Adaptive texture sampling
+        run: |
+          python3 _own/patches/adaptive_sampling.py
+          git diff --ignore-submodules > changes.patch
+
       # Keeps the same debug signing key between builds, so updates install over the old app.
       - uses: actions/cache@v4
         with:
